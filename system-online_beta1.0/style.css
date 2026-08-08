@@ -1,0 +1,305 @@
+/* ============================================================
+   SYSTEM ONLINE — style.css
+   Mexa nas variáveis do :root para mudar cores e fontes!
+============================================================ */
+
+
+/* ─── VARIÁVEIS ─────────────────────────────────────────────
+   Troque os valores aqui para personalizar o visual         */
+
+:root {
+  --cor-fundo:       #050510;
+  --cor-card:        #0d0d1f;
+  --cor-borda:       #1a1a3a;
+  --cor-primaria:    #00eaff;   /* ciano neon — muda aqui para trocar o tema */
+  --cor-xp:         #a855f7;   /* roxo para a barra de XP */
+  --cor-levelup:    #facc15;   /* amarelo para level up */
+  --cor-texto:       #e2e8f0;
+  --cor-texto-dim:   #64748b;
+  --cor-sucesso:     #22c55e;
+
+  --raio:           14px;
+  --raio-btn:       10px;
+  --sombra-neon:    0 0 18px rgba(0, 234, 255, 0.35);
+  --transicao:      0.25s ease;
+
+  --fonte:          'Segoe UI', system-ui, sans-serif;
+}
+
+
+/* ─── RESET & BASE ──────────────────────────────────────────*/
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: var(--fonte);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 16px 80px;
+}
+
+
+/* ─── CONTAINER ─────────────────────────────────────────────*/
+
+.container {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+
+/* ─── TÍTULO ────────────────────────────────────────────────*/
+
+h1 {
+  text-align: center;
+  font-size: 1.8rem;
+  letter-spacing: 4px;
+  color: var(--cor-primaria);
+  text-shadow: var(--sombra-neon);
+}
+
+
+/* ─── CARDS ─────────────────────────────────────────────────*/
+
+.card {
+  background: var(--cor-card);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  padding: 20px 24px;
+}
+
+.card h2 {
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--cor-texto-dim);
+  margin-bottom: 16px;
+}
+
+
+/* ─── CARD DO JOGADOR ───────────────────────────────────────*/
+
+.nome-jogador {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--cor-primaria);
+  margin-bottom: 4px;
+}
+
+.nivel-texto {
+  font-size: 0.9rem;
+  color: var(--cor-texto-dim);
+  margin-bottom: 14px;
+}
+
+.nivel-numero {
+  color: var(--cor-levelup);
+  font-weight: 700;
+}
+
+/* Barra de XP */
+.xp-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.xp-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--cor-texto-dim);
+}
+
+.xp-trilha {
+  width: 100%;
+  height: 10px;
+  background: var(--cor-borda);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.xp-preenchimento {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cor-xp), var(--cor-primaria));
+  border-radius: 99px;
+  transition: width 0.5s ease;
+}
+
+
+/* ─── ATRIBUTOS ─────────────────────────────────────────────*/
+
+.atributos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.atributo {
+  background: var(--cor-fundo);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  padding: 12px;
+  text-align: center;
+}
+
+.atributo-icone {
+  font-size: 1.4rem;
+  margin-bottom: 4px;
+}
+
+.atributo-valor {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--cor-primaria);
+}
+
+.atributo-nome {
+  font-size: 0.7rem;
+  color: var(--cor-texto-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+
+/* ─── MISSÕES ───────────────────────────────────────────────*/
+
+#listaMissoes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.missao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--cor-fundo);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  padding: 14px 16px;
+  transition: var(--transicao);
+}
+
+.missao:hover:not(.concluida) {
+  border-color: var(--cor-primaria);
+  box-shadow: var(--sombra-neon);
+  transform: translateY(-2px);
+}
+
+/* estado: missão concluída */
+.missao.concluida {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+
+.missao-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.missao-icone {
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.missao-texto {
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.missao-xp {
+  font-size: 0.75rem;
+  color: var(--cor-texto-dim);
+  margin-top: 2px;
+}
+
+/* Botão de completar */
+.missao button {
+  flex-shrink: 0;
+  background: transparent;
+  color: var(--cor-primaria);
+  border: 1px solid var(--cor-primaria);
+  padding: 8px 16px;
+  border-radius: var(--raio-btn);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transicao);
+  white-space: nowrap;
+}
+
+.missao button:hover:not(:disabled) {
+  background: var(--cor-primaria);
+  color: var(--cor-fundo);
+  box-shadow: 0 0 20px var(--cor-primaria);
+}
+
+.missao button:disabled {
+  cursor: default;
+  color: var(--cor-sucesso);
+  border-color: var(--cor-sucesso);
+}
+
+
+/* ─── BOTÃO RESET ───────────────────────────────────────────*/
+
+.btn-reset {
+  width: 100%;
+  background: transparent;
+  color: var(--cor-texto-dim);
+  border: 1px solid var(--cor-borda);
+  padding: 10px;
+  border-radius: var(--raio-btn);
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: var(--transicao);
+}
+
+.btn-reset:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+
+/* ─── MENSAGEM DE FEEDBACK ──────────────────────────────────*/
+
+.mensagem {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--cor-card);
+  border: 1px solid var(--cor-borda);
+  color: var(--cor-texto);
+  padding: 12px 24px;
+  border-radius: 99px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  white-space: nowrap;
+  z-index: 99;
+}
+
+/* tipos de mensagem — muda a borda/glow */
+.mensagem.xp      { border-color: var(--cor-primaria); }
+.mensagem.levelup { border-color: var(--cor-levelup); color: var(--cor-levelup); box-shadow: 0 0 20px rgba(250,204,21,0.4); }
+.mensagem.reset   { border-color: #ef4444; color: #ef4444; }
+
+.mensagem.visivel {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

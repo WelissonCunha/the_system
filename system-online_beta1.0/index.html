@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Online</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+<div class="container">
+
+  <!-- TÍTULO -->
+  <h1>⚔ SYSTEM ONLINE</h1>
+
+
+  <!-- CARD: JOGADOR -->
+  <section class="card">
+    <h2>Jogador</h2>
+
+    <p class="nome-jogador" id="nomeJogador">—</p>
+    <p class="nivel-texto">Nível <span class="nivel-numero" id="nivel">1</span></p>
+
+    <!-- Barra de XP -->
+    <div class="xp-wrap">
+      <div class="xp-label">
+        <span>XP</span>
+        <span><span id="xpTexto">0</span> / <span id="xpMax">100</span></span>
+      </div>
+      <div class="xp-trilha">
+        <div class="xp-preenchimento" id="xpBarra" style="width: 0%"></div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- CARD: ATRIBUTOS -->
+  <section class="card">
+    <h2>Atributos</h2>
+
+    <div class="atributos">
+
+      <div class="atributo">
+        <div class="atributo-icone">💪</div>
+        <div class="atributo-valor" id="forca">10</div>
+        <div class="atributo-nome">Força</div>
+      </div>
+
+      <div class="atributo">
+        <div class="atributo-icone">🧠</div>
+        <div class="atributo-valor" id="intel">10</div>
+        <div class="atributo-nome">Inteligência</div>
+      </div>
+
+      <div class="atributo">
+        <div class="atributo-icone">⚡</div>
+        <div class="atributo-valor" id="agi">10</div>
+        <div class="atributo-nome">Agilidade</div>
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- CARD: MISSÕES (gerado pelo script.js via renderizarMissoes()) -->
+  <section class="card">
+    <h2>📜 Missões Diárias</h2>
+    <div id="listaMissoes"></div>
+  </section>
+
+
+  <!-- BOTÃO RESET -->
+  <button class="btn-reset" onclick="resetarJogador()">
+    🔄 Resetar progresso
+  </button>
+
+
+  <!-- MENSAGEM DE FEEDBACK (controlada pelo script.js) -->
+  <div class="mensagem" id="mensagem"></div>
+
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
