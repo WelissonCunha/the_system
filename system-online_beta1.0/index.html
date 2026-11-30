@@ -8,6 +8,37 @@
 </head>
 
 <body>
+
+<!-- TELA DE ENTRADA -->
+<div class="login" id="telaLogin">
+  <main class="login-caixa">
+    <p class="login-aviso">⚠ Notificação do sistema</p>
+    <h1 class="login-titulo">THE SYSTEM</h1>
+    <p class="login-subtitulo" id="loginSubtitulo" aria-live="polite"></p>
+
+    <div class="abas">
+      <button type="button" class="ativa" id="abaEntrar" onclick="trocarModo('entrar')">Entrar</button>
+      <button type="button" id="abaCriar" onclick="trocarModo('criar')">Criar conta</button>
+    </div>
+
+    <form class="login-form" onsubmit="enviarLogin(event)" novalidate>
+      <label class="campo">Nome do jogador
+        <input id="lNome" maxlength="20" autocomplete="username" autocapitalize="none">
+      </label>
+      <label class="campo">Senha
+        <input id="lSenha" type="password" autocomplete="current-password">
+      </label>
+      <label class="campo" id="campoSenha2" hidden>Repetir senha
+        <input id="lSenha2" type="password" autocomplete="new-password">
+      </label>
+      <label class="aviso-local" id="avisoLocal" hidden><input type="checkbox" id="chkImportar" checked> Importar o progresso antigo salvo neste navegador para a conta nova</label>
+      <p class="erro-login" id="erroLogin" role="alert"></p>
+      <button type="submit" class="btn-salvar" id="btnLogin">Entrar no sistema</button>
+    </form>
+  </main>
+</div>
+
+
 <div class="container">
 
   <!-- TÍTULO -->
@@ -68,8 +99,43 @@
 
   <!-- CARD: MISSÕES (gerado pelo script.js via renderizarMissoes()) -->
   <section class="card">
-    <h2>📜 Missões Diárias</h2>
+    <div class="card-topo">
+      <h2>📜 Missões Diárias</h2>
+      <button class="btn-editar" id="btnEditar" onclick="alternarEdicao()">✎ Editar</button>
+    </div>
+
     <div id="listaMissoes"></div>
+
+    <button class="btn-nova" id="btnNova" hidden onclick="abrirFormulario()">＋ Nova missão</button>
+
+    <form class="form-missao" id="formMissao" hidden onsubmit="salvarMissao(event)">
+      <div class="form-linha">
+        <label class="campo campo-icone">Ícone
+          <input id="fIcone" maxlength="4" placeholder="⭐">
+        </label>
+        <label class="campo campo-grande">Missão
+          <input id="fTexto" maxlength="60" placeholder="Ex.: Ler 10 páginas" required>
+        </label>
+      </div>
+      <div class="form-linha">
+        <label class="campo">XP
+          <input id="fXp" type="number" min="1" max="500" value="20">
+        </label>
+        <label class="campo campo-grande">Atributo
+          <select id="fAtributo">
+            <option value="">Nenhum</option>
+            <option value="forca">Força</option>
+            <option value="intel">Inteligência</option>
+            <option value="agi">Agilidade</option>
+          </select>
+        </label>
+      </div>
+      <label class="campo-check"><input type="checkbox" id="fFixa"> Aparece todo dia (fora do sorteio)</label>
+      <div class="form-linha">
+        <button type="submit" class="btn-salvar">Salvar missão</button>
+        <button type="button" class="btn-cancelar" onclick="fecharFormulario()">Cancelar</button>
+      </div>
+    </form>
   </section>
 
 
@@ -77,6 +143,9 @@
   <button class="btn-reset" onclick="resetarJogador()">
     🔄 Resetar progresso
   </button>
+
+
+  <button class="btn-reset" onclick="sair()">⎋ Sair da conta</button>
 
 
   <!-- MENSAGEM DE FEEDBACK (controlada pelo script.js) -->

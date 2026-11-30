@@ -339,3 +339,248 @@ h1 {
   width: max-content;
   max-width: 90vw;
 }
+
+
+/* ─── EDITOR DE MISSÕES (v2.1) ──────────────────────────────*/
+
+.card-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.btn-editar, .btn-nova, .btn-cancelar {
+  background: transparent;
+  color: var(--cor-primaria);
+  border: 1px solid var(--cor-borda);
+  padding: 6px 14px;
+  border-radius: var(--raio-btn);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: var(--transicao);
+}
+
+.btn-editar:hover, .btn-nova:hover { border-color: var(--cor-primaria); }
+
+.btn-nova { width: 100%; margin-top: 12px; padding: 10px; }
+.btn-cancelar { color: var(--cor-texto-dim); }
+
+.acoes { display: flex; gap: 6px; flex-shrink: 0; }
+
+.missao .acoes button {
+  padding: 6px 10px;
+  min-width: 34px;
+  font-size: 0.85rem;
+}
+
+.missao .acoes button:disabled {
+  color: var(--cor-texto-dim);
+  border-color: var(--cor-borda);
+  opacity: 0.4;
+}
+
+.missao .acoes button.perigo { color: #ef4444; border-color: #ef4444; }
+.missao .acoes button.perigo:hover:not(:disabled) { background: #ef4444; color: var(--cor-fundo); box-shadow: 0 0 20px #ef4444; }
+
+.vazio { color: var(--cor-texto-dim); font-size: 0.9rem; text-align: center; padding: 12px 0; }
+
+.form-missao {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.form-missao[hidden], .btn-nova[hidden] { display: none; }
+
+.form-linha { display: flex; gap: 10px; }
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--cor-texto-dim);
+  flex: 1;
+}
+
+.campo-icone  { flex: 0 0 64px; }
+.campo-grande { flex: 3; }
+
+.campo input, .campo select {
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-btn);
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  width: 100%;
+}
+
+.campo input:focus, .campo select:focus {
+  outline: none;
+  border-color: var(--cor-primaria);
+  box-shadow: var(--sombra-neon);
+}
+
+.btn-salvar {
+  flex: 1;
+  background: var(--cor-primaria);
+  color: var(--cor-fundo);
+  border: none;
+  padding: 10px;
+  border-radius: var(--raio-btn);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+
+/* ─── SORTEIO DIÁRIO (v2.2) ─────────────────────────────────*/
+
+.dica {
+  font-size: 0.75rem;
+  color: var(--cor-texto-dim);
+  line-height: 1.5;
+  margin-bottom: 2px;
+}
+
+.campo-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--cor-texto-dim);
+  cursor: pointer;
+}
+
+.campo-check input { accent-color: var(--cor-primaria); width: 16px; height: 16px; }
+
+
+/* ─── TELA DE ENTRADA (v3) ──────────────────────────────────*/
+
+body:not(.logado) .container { display: none; }
+body.logado .login           { display: none; }
+
+.login {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(0, 234, 255, 0.16), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px),
+    var(--cor-fundo);
+}
+
+.login-caixa {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 26px 26px;
+  background: rgba(13, 13, 31, 0.88);
+  border: 1px solid var(--cor-primaria);
+  border-radius: 4px;
+  box-shadow: var(--sombra-neon), inset 0 0 40px rgba(0, 234, 255, 0.06);
+  animation: ligar 0.9s steps(1, end) both;
+}
+
+/* cantos da janela do sistema */
+.login-caixa::before, .login-caixa::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--cor-primaria);
+}
+.login-caixa::before { top: -4px;    left: -4px;  border-right: 0; border-bottom: 0; }
+.login-caixa::after  { bottom: -4px; right: -4px; border-left: 0;  border-top: 0; }
+
+@keyframes ligar {
+  0%   { opacity: 0; }
+  20%  { opacity: 1; }
+  30%  { opacity: 0.2; }
+  45%  { opacity: 1; }
+  55%  { opacity: 0.5; }
+  70%, 100% { opacity: 1; }
+}
+
+.login-aviso {
+  font-size: 0.78rem;
+  color: var(--cor-levelup);
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.login-titulo {
+  font-size: clamp(1.7rem, 9vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+  margin-bottom: 10px;
+  text-shadow: 0 0 14px var(--cor-primaria), 0 0 40px rgba(0, 234, 255, 0.5);
+}
+
+.login-subtitulo {
+  min-height: 1.5em;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--cor-texto-dim);
+  margin-bottom: 22px;
+}
+
+.login-subtitulo::after {
+  content: "▌";
+  color: var(--cor-primaria);
+  animation: piscar 1s steps(2) infinite;
+}
+
+@keyframes piscar { 50% { opacity: 0; } }
+
+.abas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.abas button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--cor-texto-dim);
+  padding: 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+
+.abas button.ativa { color: var(--cor-primaria); border-bottom-color: var(--cor-primaria); }
+.abas button:focus-visible, .btn-salvar:focus-visible { outline: 2px solid var(--cor-levelup); outline-offset: 2px; }
+
+.login-form { display: flex; flex-direction: column; gap: 14px; }
+.login .campo { flex: none; }
+.campo[hidden] { display: none; }
+.login .btn-salvar { flex: none; padding: 12px; font-size: 0.95rem; }
+.login .btn-salvar:disabled { opacity: 0.5; cursor: wait; }
+
+.erro-login  { min-height: 1.1em; color: #ef4444; font-size: 0.8rem; }
+.aviso-local { color: var(--cor-levelup); font-size: 0.78rem; line-height: 1.5; }
+.aviso-local[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-caixa { animation: none; }
+  .login-subtitulo::after { animation: none; }
+}
+
+label.aviso-local { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+label.aviso-local[hidden] { display: none; }
+.aviso-local input { accent-color: var(--cor-levelup); width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
