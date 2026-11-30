@@ -303,3 +303,39 @@ h1 {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+
+/* ─── RANK, STREAK E PENALIDADE (v2) ────────────────────────*/
+
+.jogador-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nome-jogador { cursor: pointer; }
+
+.rank {
+  min-width: 38px;
+  text-align: center;
+  padding: 4px 10px;
+  border: 1px solid var(--cor-levelup);
+  border-radius: var(--raio-btn);
+  color: var(--cor-levelup);
+  font-weight: 800;
+  font-size: 1.1rem;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.3);
+}
+
+.streak { color: #fb923c; font-weight: 700; }
+
+.mensagem.penalidade {
+  border-color: #ef4444;
+  color: #ef4444;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+  white-space: normal;
+  text-align: center;
+  width: max-content;
+  max-width: 90vw;
+}

@@ -1,151 +1,202 @@
 // ============================================================
-//  SYSTEM ONLINE — script.js
-//  Fique à vontade para editar qualquer valor aqui!
+//  SYSTEM ONLINE — script.js (v2)
+//  Missões com id, streak, penalidade, ranks e XP escalável
 // ============================================================
 
 
 // ─── CONFIGURAÇÕES ──────────────────────────────────────────
-// Mexa aqui para ajustar o balanceamento do jogo
 
 const CONFIG = {
-  xpPorNivel:   100,   // XP necessário para subir de nível
-  forcaInicial: 10,    // atributo inicial
-  intelInicial: 10,
-  agiInicial:   10,
-  bonusAtributo: 2,    // pontos ganhos por nível em cada atributo
+  xpBase:        100,  // XP para o nível 1 → 2. Nível N exige xpBase * N
+  atributoInicial: 10,
+  bonusAtributo:   2,  // pontos por nível em cada atributo
+
+  penalidadePorMissao: 10, // XP perdido por missão não feita no dia anterior
+  bonusStreakPorDia:   5,  // XP extra ao completar tudo = streak * isto
+  bonusStreakMax:      7,  // teto do multiplicador (7 dias)
 };
 
-
-// ─── MISSÕES ────────────────────────────────────────────────
-// Adicione, remova ou edite missões aqui
-// Cada missão: { icone, texto, xp, atributo }
-// atributo: "forca" | "intel" | "agi" | null (sem bônus de atributo)
-
-const MISSOES = [
-  { icone: "💪", texto: "Fazer 20 flexões",      xp: 20, atributo: "forca" },
-  { icone: "🏃", texto: "Correr 3 quilômetros",  xp: 30, atributo: "agi"   },
-  { icone: "📚", texto: "Estudar 1 hora",         xp: 25, atributo: "intel" },
-  { icone: "💻", texto: "Praticar programação",   xp: 40, atributo: "intel" },
-  { icone: "🧘", texto: "Meditar 15 minutos",     xp: 15, atributo: null    },
-  { icone: "💧", texto: "Beber 2L de água",       xp: 10, atributo: null    },
+// Rank por nível mínimo (do maior para o menor)
+const RANKS = [
+  { nivel: 50, rank: "S" },
+  { nivel: 35, rank: "A" },
+  { nivel: 20, rank: "B" },
+  { nivel: 10, rank: "C" },
+  { nivel: 5,  rank: "D" },
+  { nivel: 1,  rank: "E" },
 ];
 
 
-// ─── ESTADO DO JOGADOR ─────────────────────────────────────
-// Aqui fica o estado atual, salvo no localStorage
+// ─── MISSÕES ────────────────────────────────────────────────
+// O "id" é a identidade da missão: pode reordenar à vontade,
+// mas NÃO mude o id de uma missão que já tem progresso salvo.
+
+const MISSOES = [
+  { id: "flexoes",   icone: "💪", texto: "Fazer 20 flexões",     xp: 20, atributo: "forca" },
+  { id: "correr",    icone: "🏃", texto: "Correr 3 quilômetros", xp: 30, atributo: "agi"   },
+  { id: "estudar",   icone: "📚", texto: "Estudar 1 hora",       xp: 25, atributo: "intel" },
+  { id: "programar", icone: "💻", texto: "Praticar programação", xp: 40, atributo: "intel" },
+  { id: "meditar",   icone: "🧘", texto: "Meditar 15 minutos",   xp: 15, atributo: null    },
+  { id: "agua",      icone: "💧", texto: "Beber 2L de água",     xp: 10, atributo: null    },
+];
+
+
+// ─── ESTADO ─────────────────────────────────────────────────
+
+const CHAVE = "system_online_v2";
 
 let jogador = carregarJogador();
 
+function hojeISO(data = new Date()) {
+  const m = String(data.getMonth() + 1).padStart(2, "0");
+  const d = String(data.getDate()).padStart(2, "0");
+  return `${data.getFullYear()}-${m}-${d}`;
+}
+
 function estadoInicial() {
   return {
-    nome:  "Welisson",
-    nivel: 1,
-    xp:    0,
-    forca: CONFIG.forcaInicial,
-    intel: CONFIG.intelInicial,
-    agi:   CONFIG.agiInicial,
-    missoesConcluidas: new Array(MISSOES.length).fill(false),
+    nome:   "",
+    nivel:  1,
+    xp:     0,
+    forca:  CONFIG.atributoInicial,
+    intel:  CONFIG.atributoInicial,
+    agi:    CONFIG.atributoInicial,
+    streak: 0,
+    dia:    hojeISO(),
+    concluidas: {},          // { idDaMissao: true } — só do dia atual
   };
 }
 
 function carregarJogador() {
-  const salvo = localStorage.getItem("system_online_jogador");
-  if (!salvo) return estadoInicial();
-
-  const dados = JSON.parse(salvo);
-  // garante que missoesConcluidas tem o tamanho correto se missões foram adicionadas
-  if (!dados.missoesConcluidas || dados.missoesConcluidas.length !== MISSOES.length) {
-    dados.missoesConcluidas = new Array(MISSOES.length).fill(false);
-  }
-  return dados;
+  try {
+    const salvo = localStorage.getItem(CHAVE);
+    if (salvo) return { ...estadoInicial(), ...JSON.parse(salvo) };
+  } catch (e) { /* dados corrompidos: começa do zero */ }
+  return estadoInicial();
 }
 
 function salvarJogador() {
-  localStorage.setItem("system_online_jogador", JSON.stringify(jogador));
+  localStorage.setItem(CHAVE, JSON.stringify(jogador));
 }
 
 function resetarJogador() {
   if (!confirm("Resetar o progresso? Isso apaga tudo!")) return;
+  const nome = jogador.nome;
   jogador = estadoInicial();
+  jogador.nome = nome;
   salvarJogador();
   renderizar();
   mostrarMensagem("💀 Progresso resetado. Hora de recomeçar!", "reset");
 }
 
 
-// ─── LÓGICA DAS MISSÕES ─────────────────────────────────────
+// ─── REGRAS ─────────────────────────────────────────────────
 
-function completarMissao(index) {
-  if (jogador.missoesConcluidas[index]) return; // já concluída hoje
+const xpParaNivel = (nivel) => CONFIG.xpBase * nivel;
 
-  const missao = MISSOES[index];
-  jogador.xp += missao.xp;
-  jogador.missoesConcluidas[index] = true;
+function rankDoNivel(nivel) {
+  return RANKS.find((r) => nivel >= r.nivel).rank;
+}
 
-  // bônus de atributo específico da missão
-  if (missao.atributo) {
-    jogador[missao.atributo] += 1;
-  }
-
-  // verifica level up (pode subir vários níveis de uma vez)
-  let levelUp = false;
-  while (jogador.xp >= CONFIG.xpPorNivel) {
-    jogador.xp    -= CONFIG.xpPorNivel;
+// Sobe de nível enquanto houver XP suficiente. Retorna true se subiu.
+function aplicarLevelUp() {
+  let subiu = false;
+  while (jogador.xp >= xpParaNivel(jogador.nivel)) {
+    jogador.xp    -= xpParaNivel(jogador.nivel);
     jogador.nivel += 1;
     jogador.forca += CONFIG.bonusAtributo;
     jogador.intel += CONFIG.bonusAtributo;
     jogador.agi   += CONFIG.bonusAtributo;
-    levelUp = true;
+    subiu = true;
+  }
+  return subiu;
+}
+
+function completarMissao(id) {
+  if (jogador.concluidas[id]) return;
+
+  const missao = MISSOES.find((m) => m.id === id);
+  if (!missao) return;
+
+  jogador.concluidas[id] = true;
+  jogador.xp += missao.xp;
+  if (missao.atributo) jogador[missao.atributo] += 1;
+
+  // Completou todas? Ganha +1 de streak e bônus de XP
+  let bonus = 0;
+  const tudoFeito = MISSOES.every((m) => jogador.concluidas[m.id]);
+  if (tudoFeito) {
+    jogador.streak += 1;
+    bonus = Math.min(jogador.streak, CONFIG.bonusStreakMax) * CONFIG.bonusStreakPorDia;
+    jogador.xp += bonus;
   }
 
+  const subiu = aplicarLevelUp();
   salvarJogador();
   renderizar();
 
-  if (levelUp) {
-    mostrarMensagem(`🔥 LEVEL UP! Nível ${jogador.nivel} alcançado!`, "levelup");
+  if (subiu) {
+    mostrarMensagem(`🔥 LEVEL UP! Nível ${jogador.nivel} — Rank ${rankDoNivel(jogador.nivel)}`, "levelup");
+  } else if (tudoFeito) {
+    mostrarMensagem(`🏆 Todas as missões! Sequência ${jogador.streak} · +${bonus} XP de bônus`, "levelup");
   } else {
     mostrarMensagem(`⚔ ${missao.icone} +${missao.xp} XP — ${missao.texto}`, "xp");
   }
 }
 
-// Reset diário das missões (checa se é um novo dia)
-function checarResetDiario() {
-  const hoje       = new Date().toDateString();
-  const ultimoDia  = localStorage.getItem("system_online_dia");
+// Roda ao abrir o app: se virou o dia, aplica penalidade e zera as missões
+function checarVirada() {
+  const hoje = hojeISO();
+  if (jogador.dia === hoje) return;
 
-  if (ultimoDia !== hoje) {
-    jogador.missoesConcluidas = new Array(MISSOES.length).fill(false);
-    localStorage.setItem("system_online_dia", hoje);
-    salvarJogador();
+  // Dias completos que passaram sem abrir o app (além do último dia registrado)
+  const diasPassados = Math.round(
+    (new Date(hoje + "T00:00") - new Date(jogador.dia + "T00:00")) / 86400000
+  );
+
+  const feitasOntem = MISSOES.filter((m) => jogador.concluidas[m.id]).length;
+  const faltouOntem = MISSOES.length - feitasOntem;
+  const faltaTotal  = faltouOntem + (diasPassados - 1) * MISSOES.length;
+
+  let aviso = null;
+  if (faltaTotal > 0) {
+    const perda = Math.min(jogador.xp, faltaTotal * CONFIG.penalidadePorMissao);
+    jogador.xp -= perda;          // XP nunca fica negativo, nível nunca cai
+    jogador.streak = 0;
+    aviso = `⚠ PENALIDADE: ${faltaTotal} missão(ões) não cumprida(s). −${perda} XP e sequência perdida.`;
   }
+
+  jogador.concluidas = {};
+  jogador.dia = hoje;
+  salvarJogador();
+
+  if (aviso) setTimeout(() => mostrarMensagem(aviso, "penalidade", 6000), 400);
 }
 
 
 // ─── RENDERIZAÇÃO ───────────────────────────────────────────
-// Atualiza a tela inteira com os dados do jogador
 
 function renderizar() {
-  // Header
-  document.getElementById("nomeJogador").textContent = jogador.nome;
-  document.getElementById("nivel").textContent       = jogador.nivel;
-  document.getElementById("xpTexto").textContent     = jogador.xp;
-  document.getElementById("xpMax").textContent       = CONFIG.xpPorNivel;
-  document.getElementById("xpBarra").style.width     = (jogador.xp / CONFIG.xpPorNivel * 100) + "%";
+  const xpMax = xpParaNivel(jogador.nivel);
 
-  // Atributos
+  document.getElementById("nomeJogador").textContent = jogador.nome;
+  document.getElementById("rank").textContent        = rankDoNivel(jogador.nivel);
+  document.getElementById("nivel").textContent       = jogador.nivel;
+  document.getElementById("streak").textContent      = jogador.streak;
+  document.getElementById("xpTexto").textContent     = jogador.xp;
+  document.getElementById("xpMax").textContent       = xpMax;
+  document.getElementById("xpBarra").style.width     = (jogador.xp / xpMax * 100) + "%";
+
   document.getElementById("forca").textContent = jogador.forca;
   document.getElementById("intel").textContent = jogador.intel;
   document.getElementById("agi").textContent   = jogador.agi;
 
-  // Missões
   renderizarMissoes();
 }
 
 function renderizarMissoes() {
-  const container = document.getElementById("listaMissoes");
-
-  container.innerHTML = MISSOES.map((missao, i) => {
-    const concluida = jogador.missoesConcluidas[i];
+  document.getElementById("listaMissoes").innerHTML = MISSOES.map((missao) => {
+    const concluida = !!jogador.concluidas[missao.id];
 
     return `
       <div class="missao ${concluida ? "concluida" : ""}">
@@ -156,10 +207,7 @@ function renderizarMissoes() {
             <p class="missao-xp">+${missao.xp} XP${missao.atributo ? " · +" + nomeAtributo(missao.atributo) : ""}</p>
           </div>
         </div>
-        <button
-          onclick="completarMissao(${i})"
-          ${concluida ? "disabled" : ""}
-        >
+        <button onclick="completarMissao('${missao.id}')" ${concluida ? "disabled" : ""}>
           ${concluida ? "✓ Feito" : "Completar"}
         </button>
       </div>
@@ -167,28 +215,42 @@ function renderizarMissoes() {
   }).join("");
 }
 
-// converte chave interna → nome amigável para exibição
 function nomeAtributo(chave) {
   return { forca: "Força", intel: "Inteligência", agi: "Agilidade" }[chave] || chave;
 }
+
+
+// ─── NOME DO JOGADOR ────────────────────────────────────────
+
+function pedirNome() {
+  const nome = prompt("Qual o nome do Jogador?", jogador.nome || "");
+  if (nome && nome.trim()) {
+    jogador.nome = nome.trim().slice(0, 20);
+    salvarJogador();
+    renderizar();
+  }
+}
+
+document.getElementById("nomeJogador").addEventListener("click", pedirNome);
 
 
 // ─── MENSAGEM DE FEEDBACK ────────────────────────────────────
 
 let timerMensagem = null;
 
-function mostrarMensagem(texto, tipo = "xp") {
+function mostrarMensagem(texto, tipo = "xp", duracao = 3000) {
   const el = document.getElementById("mensagem");
   el.textContent = texto;
   el.className   = "mensagem " + tipo;
   el.classList.add("visivel");
 
   clearTimeout(timerMensagem);
-  timerMensagem = setTimeout(() => el.classList.remove("visivel"), 3000);
+  timerMensagem = setTimeout(() => el.classList.remove("visivel"), duracao);
 }
 
 
 // ─── INICIALIZAÇÃO ───────────────────────────────────────────
 
-checarResetDiario();
+checarVirada();
+if (!jogador.nome) pedirNome();
 renderizar();
