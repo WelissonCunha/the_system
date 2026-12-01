@@ -2,16 +2,19 @@ import hashlib, hmac, json, os, re, secrets, sqlite3, time
 from contextlib import closing
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
+import regras
+from regras import ErroRegra
+
 PORTA = int(os.environ.get("PORTA", 8000))
 HOST  = "0.0.0.0"   # use "localhost" para liberar só no próprio PC
 PASTA = os.path.dirname(os.path.abspath(__file__))
 BANCO = os.path.join(PASTA, "system.db")
 
-# Só estes arquivos são públicos (o banco e o server.py nunca são servidos)
+# Só estes arquivos são públicos (banco, server.py e regras.py nunca são servidos)
 ARQUIVOS = {"/": "index.html", "/index.html": "index.html",
             "/script.js": "script.js", "/style.css": "style.css"}
 
-FALHAS = {}  # (ip, nome) -> (tentativas, bloqueado_até)
+FALHAS = {}  # chave -> (tentativas, bloqueado_até)
 
 
 def conectar():
@@ -28,6 +31,9 @@ with closing(conectar()) as c, c:
             estado TEXT, criado REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS sessoes (
             token TEXT PRIMARY KEY, usuario_id INTEGER NOT NULL, criado REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS convites (
+            codigo TEXT PRIMARY KEY, usos_max INTEGER NOT NULL DEFAULT 1,
+            usos INTEGER NOT NULL DEFAULT 0, criado REAL NOT NULL);
     """)
 
 
@@ -36,6 +42,21 @@ def gerar_hash(senha, sal):
 
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
+
+def bloqueado(chave):
+    return time.time() < FALHAS.get(chave, (0, 0))[1]
+
+def falhou(chave):
+    n = FALHAS.get(chave, (0, 0))[0] + 1
+    FALHAS[chave] = (n, time.time() + 60 if n >= 5 else 0)
+
+def carregar_estado(u):
+    """Estado do jogador já com a virada do dia aplicada."""
+    e = regras.normalizar(json.loads(u["estado"]) if u["estado"] else {}, u["nome"])
+    return e, regras.virada(e)
+
+def salvar_estado(c, usuario_id, e):
+    c.execute("UPDATE usuarios SET estado = ? WHERE id = ?", (json.dumps(e), usuario_id))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -49,7 +70,6 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    # ── utilidades ──
     def enviar(self, status, dados):
         corpo = json.dumps(dados).encode()
         self.send_response(status)
@@ -60,10 +80,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def ler_json(self):
         tamanho = int(self.headers.get("Content-Length") or 0)
-        if tamanho > 200_000:
+        if tamanho > 20_000:
             raise ValueError("grande demais")
-        bruto = self.rfile.read(tamanho) if tamanho else b"{}"
-        dados = json.loads(bruto)
+        dados = json.loads(self.rfile.read(tamanho) if tamanho else b"{}")
         if not isinstance(dados, dict):
             raise ValueError("formato inválido")
         return dados
@@ -83,38 +102,23 @@ class Handler(SimpleHTTPRequestHandler):
 
     def nova_sessao(self, c, usuario_id):
         token = secrets.token_urlsafe(32)
-        c.execute("INSERT INTO sessoes VALUES (?, ?, ?)",
-                  (hash_token(token), usuario_id, time.time()))
+        c.execute("INSERT INTO sessoes VALUES (?, ?, ?)", (hash_token(token), usuario_id, time.time()))
         return token
 
-    # ── rotas ──
     def do_GET(self):
         caminho = self.path.split("?")[0]
         if caminho == "/api/estado":
             with closing(conectar()) as c, c:
                 u = self.usuario_logado(c)
-            if not u:
-                return self.enviar(401, {"erro": "Sessão expirada."})
-            return self.enviar(200, {"nome": u["nome"],
-                                     "estado": json.loads(u["estado"]) if u["estado"] else None})
+                if not u:
+                    return self.enviar(401, {"erro": "Sessão expirada."})
+                e, aviso = carregar_estado(u)
+                salvar_estado(c, u["id"], e)
+            return self.enviar(200, {"nome": u["nome"], "estado": e, "aviso": aviso})
         if caminho in ARQUIVOS:
             self.path = "/" + ARQUIVOS[caminho]
             return super().do_GET()
         self.enviar(404, {"erro": "Não encontrado."})
-
-    def do_PUT(self):
-        if self.path.split("?")[0] != "/api/estado":
-            return self.enviar(404, {"erro": "Não encontrado."})
-        try:
-            estado = self.ler_json()
-        except ValueError:
-            return self.enviar(400, {"erro": "Dados inválidos."})
-        with closing(conectar()) as c, c:
-            u = self.usuario_logado(c)
-            if not u:
-                return self.enviar(401, {"erro": "Sessão expirada."})
-            c.execute("UPDATE usuarios SET estado = ? WHERE id = ?", (json.dumps(estado), u["id"]))
-        self.enviar(200, {"ok": True})
 
     def do_POST(self):
         caminho = self.path.split("?")[0]
@@ -130,6 +134,19 @@ class Handler(SimpleHTTPRequestHandler):
                     c.execute("DELETE FROM sessoes WHERE token = ?", (hash_token(token),))
             return self.enviar(200, {"ok": True})
 
+        if caminho in regras.ACOES:           # ações do jogo: o servidor aplica as regras
+            with closing(conectar()) as c, c:
+                u = self.usuario_logado(c)
+                if not u:
+                    return self.enviar(401, {"erro": "Sessão expirada."})
+                e, aviso = carregar_estado(u)
+                try:
+                    evento = regras.ACOES[caminho](e, corpo)
+                except ErroRegra as erro:
+                    return self.enviar(400, {"erro": str(erro)})
+                salvar_estado(c, u["id"], e)
+            return self.enviar(200, {"estado": e, "aviso": aviso, "evento": evento})
+
         if caminho not in ("/api/registrar", "/api/entrar"):
             return self.enviar(404, {"erro": "Não encontrado."})
 
@@ -139,37 +156,45 @@ class Handler(SimpleHTTPRequestHandler):
             return self.enviar(400, {"erro": "Nome: 3 a 20 letras, números ou _."})
         if not 6 <= len(senha) <= 200:
             return self.enviar(400, {"erro": "A senha precisa de pelo menos 6 caracteres."})
+        ip = self.client_address[0]
 
         with closing(conectar()) as c, c:
             if caminho == "/api/registrar":
-                estado = corpo.get("estado")
-                texto = json.dumps(estado) if isinstance(estado, dict) else None
-                if texto and len(texto) > 100_000:
-                    texto, estado = None, None
+                chave = (ip, "convite")
+                if bloqueado(chave):
+                    return self.enviar(429, {"erro": "Muitas tentativas. Espere 1 minuto."})
+                codigo = str(corpo.get("convite", "")).strip().upper()
+                usou = c.execute("UPDATE convites SET usos = usos + 1 WHERE codigo = ? AND usos < usos_max",
+                                 (codigo,)).rowcount
+                if not usou:
+                    falhou(chave)
+                    return self.enviar(403, {"erro": "Código de convite inválido ou já usado."})
+                e = regras.estado_inicial(nome)
                 sal = os.urandom(16)
                 try:
                     cur = c.execute(
                         "INSERT INTO usuarios (nome, sal, hash, estado, criado) VALUES (?,?,?,?,?)",
-                        (nome, sal, gerar_hash(senha, sal), texto, time.time()))
+                        (nome, sal, gerar_hash(senha, sal), json.dumps(e), time.time()))
                 except sqlite3.IntegrityError:
+                    c.rollback()      # devolve o uso do convite
                     return self.enviar(409, {"erro": "Esse nome de jogador já existe."})
                 token = self.nova_sessao(c, cur.lastrowid)
-                return self.enviar(200, {"token": token, "nome": nome, "estado": estado})
+                return self.enviar(200, {"token": token, "nome": nome, "estado": e, "aviso": None})
 
-            chave = (self.client_address[0], nome.lower())
-            tentativas, ate = FALHAS.get(chave, (0, 0))
-            if time.time() < ate:
+            chave = (ip, nome.lower())
+            if bloqueado(chave):
                 return self.enviar(429, {"erro": "Muitas tentativas. Espere 1 minuto."})
             u = c.execute("SELECT * FROM usuarios WHERE nome = ?", (nome,)).fetchone()
             if not u or not hmac.compare_digest(gerar_hash(senha, u["sal"]), u["hash"]):
-                tentativas += 1
-                FALHAS[chave] = (tentativas, time.time() + 60 if tentativas >= 5 else 0)
+                falhou(chave)
                 return self.enviar(401, {"erro": "Nome ou senha incorretos."})
             FALHAS.pop(chave, None)
+            e, aviso = carregar_estado(u)
+            salvar_estado(c, u["id"], e)
             token = self.nova_sessao(c, u["id"])
-            self.enviar(200, {"token": token, "nome": u["nome"],
-                              "estado": json.loads(u["estado"]) if u["estado"] else None})
+            self.enviar(200, {"token": token, "nome": u["nome"], "estado": e, "aviso": aviso})
 
 
-print(f"Servidor rodando em http://localhost:{PORTA}")
-ThreadingHTTPServer((HOST, PORTA), Handler).serve_forever()
+if __name__ == "__main__":
+    print(f"Servidor rodando em http://localhost:{PORTA}")
+    ThreadingHTTPServer((HOST, PORTA), Handler).serve_forever()

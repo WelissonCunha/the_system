@@ -31,7 +31,9 @@
       <label class="campo" id="campoSenha2" hidden>Repetir senha
         <input id="lSenha2" type="password" autocomplete="new-password">
       </label>
-      <label class="aviso-local" id="avisoLocal" hidden><input type="checkbox" id="chkImportar" checked> Importar o progresso antigo salvo neste navegador para a conta nova</label>
+      <label class="campo" id="campoConvite" hidden>Código de convite
+        <input id="lConvite" maxlength="20" placeholder="SYS-XXXXXXXX" autocomplete="off" autocapitalize="characters">
+      </label>
       <p class="erro-login" id="erroLogin" role="alert"></p>
       <button type="submit" class="btn-salvar" id="btnLogin">Entrar no sistema</button>
     </form>
@@ -119,7 +121,7 @@
       </div>
       <div class="form-linha">
         <label class="campo">XP
-          <input id="fXp" type="number" min="1" max="500" value="20">
+          <input id="fXp" type="number" min="1" max="50" value="20">
         </label>
         <label class="campo campo-grande">Atributo
           <select id="fAtributo">
