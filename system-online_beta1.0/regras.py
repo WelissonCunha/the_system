@@ -1,6 +1,6 @@
 """Regras do jogo. Rodam só no servidor: o navegador nunca decide XP, nível ou sequência."""
 import copy, random, uuid
-from datetime import date
+from datetime import date, timedelta
 
 CONFIG = {
     "xp_base": 100,              # nível N exige xp_base * N
@@ -68,7 +68,7 @@ def sortear_hoje(e):
 def estado_inicial(nome):
     a = CONFIG["atributo_inicial"]
     e = {"nome": nome, "nivel": 1, "xp": 0, "forca": a, "intel": a, "agi": a,
-         "streak": 0, "versaoBanco": 2, "hoje": [], "dia": hoje_iso(), "concluidas": {},
+         "streak": 0, "melhorStreak": 0, "historico": [], "versaoBanco": 2, "hoje": [], "dia": hoje_iso(), "concluidas": {},
          "missoes": copy.deepcopy(MISSOES_PADRAO)}
     e["hoje"] = sortear_hoje(e)
     return e
@@ -77,6 +77,7 @@ def normalizar(e, nome):
     e = {**estado_inicial(nome), **e}
     if not e["hoje"]:
         e["hoje"] = sortear_hoje(e)
+    e["melhorStreak"] = max(e["melhorStreak"], e["streak"])
     return e
 
 def _levelup(e):
@@ -98,6 +99,13 @@ def virada(e):
     ontem = missoes_de_hoje(e)
     feitas = sum(1 for m in ontem if e["concluidas"].get(m["id"]))
     falta = (len(ontem) - feitas) + (dias - 1) * len(ontem)
+    # guarda no histórico o dia que passou (e os dias inteiros sem abrir o app)
+    d0 = date.fromisoformat(e["dia"])
+    for k in range(min(dias, 60)):
+        e["historico"].append({"dia": (d0 + timedelta(days=k)).isoformat(),
+                               "feitas": feitas if k == 0 else 0, "total": len(ontem),
+                               "forca": e["forca"], "intel": e["intel"], "agi": e["agi"], "nivel": e["nivel"]})
+    e["historico"] = e["historico"][-365:]
     aviso = None
     if falta > 0:
         perda = min(e["xp"], falta * CONFIG["penalidade_por_missao"])
@@ -125,6 +133,7 @@ def completar(e, mid):
     tudo = all(e["concluidas"].get(x["id"]) for x in missoes_de_hoje(e))
     if tudo:
         e["streak"] += 1
+        e["melhorStreak"] = max(e["melhorStreak"], e["streak"])
         bonus = min(e["streak"], CONFIG["bonus_streak_max"]) * CONFIG["bonus_streak_por_dia"]
         e["xp"] += bonus
     subiu = _levelup(e)

@@ -105,6 +105,7 @@ function renderizar() {
   document.getElementById("agi").textContent   = jogador.agi;
 
   renderizarMissoes();
+  renderizarEvolucao();
 }
 
 const DICA_EDICAO = '<p class="dica">Este é o seu banco de missões. Todo dia o sistema sorteia daqui; as marcadas com "todo dia" sempre aparecem.</p>';
@@ -199,6 +200,106 @@ async function removerMissao(id) {
 }
 
 const moverMissao = (id, direcao) => acao("/api/missoes/mover", { id, direcao });
+
+
+// ─── EVOLUÇÃO (histórico e gráfico) ─────────────────────────
+
+const SERIES = [
+  { chave: "forca", nome: "Força",        cor: "#fb923c", tracejado: "" },
+  { chave: "intel", nome: "Inteligência", cor: "#a855f7", tracejado: "6 4" },
+  { chave: "agi",   nome: "Agilidade",    cor: "#00eaff", tracejado: "2 4" },
+];
+
+const isoData  = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const paraData = (iso) => { const [a, m, d] = iso.split("-").map(Number); return new Date(a, m - 1, d); };
+const dataBR   = (iso) => iso.split("-").reverse().join("/");
+
+function graficoAtributos(dias) {
+  const pts = dias.slice(-30);
+  if (pts.length < 2) return '<p class="vazio">O gráfico aparece a partir do segundo dia de jogo.</p>';
+
+  const L = 320, A = 150, ml = 30, mr = 10, mt = 10, mb = 20;
+  const valores = pts.flatMap((d) => SERIES.map((s) => d[s.chave]));
+  const lo = Math.max(0, Math.min(...valores) - 2);
+  const hi = Math.max(...valores) + 2;
+  const x = (i) => ml + (i / (pts.length - 1)) * (L - ml - mr);
+  const y = (v) => mt + (1 - (v - lo) / (hi - lo)) * (A - mt - mb);
+
+  const grade = [lo, (lo + hi) / 2, hi].map((v) => `
+    <line x1="${ml}" x2="${L - mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--cor-borda)" stroke-width="1"/>
+    <text x="${ml - 5}" y="${y(v) + 3}" text-anchor="end" font-size="9" fill="var(--cor-texto-dim)">${Math.round(v)}</text>`).join("");
+
+  const linhas = SERIES.map((s) => {
+    const p = pts.map((d, i) => `${x(i).toFixed(1)},${y(d[s.chave]).toFixed(1)}`).join(" ");
+    const ult = pts.length - 1;
+    return `<polyline points="${p}" fill="none" stroke="${s.cor}" stroke-width="2" stroke-dasharray="${s.tracejado}" stroke-linejoin="round"/>
+            <circle cx="${x(ult)}" cy="${y(pts[ult][s.chave])}" r="3" fill="${s.cor}"/>`;
+  }).join("");
+
+  const resumo = SERIES.map((s) => `${s.nome} ${pts[0][s.chave]} para ${pts[pts.length - 1][s.chave]}`).join(", ");
+  const legenda = SERIES.map((s) =>
+    `<span class="leg"><i style="background:${s.cor}"></i>${s.nome} <b>${pts[pts.length - 1][s.chave]}</b></span>`).join("");
+
+  return `
+    <svg class="grafico" viewBox="0 0 ${L} ${A}" role="img" aria-label="Evolução dos atributos: ${resumo}">
+      ${grade}${linhas}
+      <text x="${ml}" y="${A - 4}" font-size="9" fill="var(--cor-texto-dim)">${dataBR(pts[0].dia).slice(0, 5)}</text>
+      <text x="${L - mr}" y="${A - 4}" text-anchor="end" font-size="9" fill="var(--cor-texto-dim)">${dataBR(pts[pts.length - 1].dia).slice(0, 5)}</text>
+    </svg>
+    <div class="legenda">${legenda}</div>`;
+}
+
+function calendarioDias(dias, hoje) {
+  const porDia = Object.fromEntries(dias.map((d) => [d.dia, d]));
+  const fim = paraData(hoje);
+  let celulas = "";
+  for (let i = 27; i >= 0; i--) {
+    const dt = new Date(fim);
+    dt.setDate(dt.getDate() - i);
+    const iso = isoData(dt), d = porDia[iso];
+    let estado = "vazio", dica = "sem registro";
+    if (d && d.total > 0) {
+      const p = d.feitas / d.total;
+      estado = p >= 1 ? "cheio" : p > 0 ? "parcial" : "falhou";
+      dica = `${d.feitas}/${d.total} missões`;
+    }
+    const rotulo = `${dataBR(iso)}: ${dica}`;
+    celulas += `<div class="dia ${estado}${iso === hoje ? " hoje" : ""}" title="${rotulo}" aria-label="${rotulo}"></div>`;
+  }
+  return `<div class="calendario">${celulas}</div>
+    <div class="legenda">
+      <span class="leg"><i class="dia cheio"></i>completo</span>
+      <span class="leg"><i class="dia parcial"></i>parcial</span>
+      <span class="leg"><i class="dia falhou"></i>nada feito</span>
+    </div>`;
+}
+
+function renderizarEvolucao() {
+  const doDia  = missoesDeHoje();
+  const feitas = doDia.filter((m) => jogador.concluidas[m.id]).length;
+  const hoje   = { dia: jogador.dia, feitas, total: doDia.length,
+                   forca: jogador.forca, intel: jogador.intel, agi: jogador.agi, nivel: jogador.nivel };
+  const dias   = [...jogador.historico, hoje];
+
+  const completos = jogador.historico.filter((d) => d.total > 0 && d.feitas >= d.total).length
+                  + (doDia.length > 0 && feitas >= doDia.length ? 1 : 0);
+  const recentes  = jogador.historico.slice(-30);
+  const totalRec  = recentes.reduce((s, d) => s + d.total, 0);
+  const taxa      = totalRec ? Math.round(recentes.reduce((s, d) => s + d.feitas, 0) / totalRec * 100) + "%" : "—";
+
+  const stat = (valor, nome) => `<div class="stat"><span class="stat-valor">${valor}</span><span class="stat-nome">${nome}</span></div>`;
+
+  document.getElementById("evolucao").innerHTML = `
+    <div class="stats">
+      ${stat(completos, "Dias completos")}
+      ${stat(jogador.melhorStreak + " 🔥", "Melhor sequência")}
+      ${stat(taxa, "Taxa em 30 dias")}
+    </div>
+    <p class="evo-sub">Atributos</p>
+    ${graficoAtributos(dias)}
+    <p class="evo-sub">Últimos 28 dias</p>
+    ${calendarioDias(dias, jogador.dia)}`;
+}
 
 
 // ─── MENSAGEM DE FEEDBACK ────────────────────────────────────

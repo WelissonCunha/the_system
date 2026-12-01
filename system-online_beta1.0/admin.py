@@ -5,8 +5,10 @@
   usuarios             lista as contas
   apagar NOME          apaga uma conta
   senha NOME NOVA      define uma senha nova
+  recuar NOME [dias]   volta o relógio da conta (teste da virada do dia; padrão: 1)
 """
-import os, secrets, sys, time
+import json, os, secrets, sys, time
+from datetime import date, timedelta
 from contextlib import closing
 from server import conectar, gerar_hash
 
@@ -32,6 +34,14 @@ def main(args):
             c.execute("DELETE FROM sessoes WHERE usuario_id IN (SELECT id FROM usuarios WHERE nome=?)", (resto[0],))
             n = c.execute("DELETE FROM usuarios WHERE nome=?", (resto[0],)).rowcount
             print("Apagado." if n else "Usuário não encontrado.")
+        elif cmd == "recuar" and resto:
+            r = c.execute("SELECT id, estado FROM usuarios WHERE nome=?", (resto[0],)).fetchone()
+            if not r or not r["estado"]:
+                return print("Usuário não encontrado.")
+            e = json.loads(r["estado"])
+            e["dia"] = (date.fromisoformat(e["dia"]) - timedelta(days=int(resto[1]) if len(resto) > 1 else 1)).isoformat()
+            c.execute("UPDATE usuarios SET estado=? WHERE id=?", (json.dumps(e), r["id"]))
+            print(f"Dia da conta voltou para {e['dia']}. Recarregue a página para ver a virada.")
         elif cmd == "senha" and len(resto) == 2:
             sal = os.urandom(16)
             n = c.execute("UPDATE usuarios SET sal=?, hash=? WHERE nome=?",
