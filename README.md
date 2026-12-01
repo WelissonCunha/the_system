@@ -13,6 +13,10 @@ This project is being developed for **study, practice, and experimentation** wit
 ### 🛠️ Status
 
 🚧 **Under Construction**
+New feature update now 01/12/2026
 
-More features coming soon... ⚔️
+    **Now we have corrections of duplicate XP, and now we creat your oun account with yours chalagers and missions**
+    **If you want creat a new profile, you need a codyinvite, only the admin is capable of generate this code**
+
+More features coming soon... ⚔️    
 <img width="421" height="855" alt="image" src="https://github.com/user-attachments/assets/6a9b7c11-ce30-49fd-8929-b600391ba248" />
