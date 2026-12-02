@@ -5,10 +5,12 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import regras
 from regras import ErroRegra
 
-PORTA = int(os.environ.get("PORTA", 8000))
+PORTA = int(os.environ.get("PORT", os.environ.get("PORTA", 8000)))
 HOST  = "0.0.0.0"   # use "localhost" para liberar só no próprio PC
 PASTA = os.path.dirname(os.path.abspath(__file__))
-BANCO = os.path.join(PASTA, "system.db")
+PASTA_DADOS = os.environ.get("DATA_DIR") or PASTA
+os.makedirs(PASTA_DADOS, exist_ok=True)
+BANCO = os.path.join(PASTA_DADOS, "system.db")
 
 # Só estes arquivos são públicos (banco, server.py e regras.py nunca são servidos)
 ARQUIVOS = {"/": "index.html", "/index.html": "index.html",
@@ -208,5 +210,5 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Servidor rodando em http://localhost:{PORTA}")
+    print(f"Servidor escutando em {HOST}:{PORTA}")
     ThreadingHTTPServer((HOST, PORTA), Handler).serve_forever()

@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+system.db
+system.db-journal
+system.db-wal
+system.db-shm

@@ -28,7 +28,10 @@ Você cumpre missões na vida real, ganha XP, sobe de nível e evolui três atri
 
 Requisito: Python 3.8 ou mais novo. Não precisa instalar nada.
 
+Os arquivos da aplicação ficam em `system-online_beta1.0`. Entre nessa pasta antes de executar os comandos:
+
 ```bash
+cd system-online_beta1.0
 python server.py
 ```
 
@@ -75,16 +78,18 @@ Tudo fica no `CONFIG` do início do `regras.py`: XP por nível, bônus de atribu
 
 ```
 the_system/
-├── server.py              servidor HTTP, login, convites e API
-├── regras.py              todas as regras do jogo
-├── admin.py               comandos de administração
-├── index.html             estrutura da tela
-├── script.js              interface (mostra a tela e chama a API)
-├── style.css              visual
-├── sw.js                  service worker (PWA)
-├── manifest.webmanifest   dados do app instalável
-├── icons/                 ícones do app
-└── system.db              banco SQLite (criado sozinho, não vai para o GitHub)
+├── README.md
+└── system-online_beta1.0/
+    ├── server.py              servidor HTTP, login, convites e API
+    ├── regras.py              todas as regras do jogo
+    ├── admin.py               comandos de administração
+    ├── index.html             estrutura da tela
+    ├── script.js              interface (mostra a tela e chama a API)
+    ├── style.css              visual
+    ├── sw.js                  service worker (PWA)
+    ├── manifest.webmanifest   dados do app instalável
+    ├── icons/                 ícones do app
+    └── .gitignore             exclui banco local e cache Python
 ```
 
 ## API (resumo)
@@ -104,6 +109,22 @@ the_system/
 - O servidor usa HTTP simples. Para a internet, é preciso colocar HTTPS na frente.
 - Não há recuperação de senha por e-mail (use `admin.py senha`).
 - SQLite atende bem poucas centenas de jogadores.
+
+## Hospedagem para beta (Render)
+
+Para um beta pequeno, o Render é uma opção simples: crie um **Web Service** ligado ao repositório, com runtime Python, comando de build `python -m py_compile system-online_beta1.0/server.py system-online_beta1.0/regras.py` e comando de início `python system-online_beta1.0/server.py`. O app não tem dependências externas. O Render fornece HTTPS para a URL do serviço, necessário para instalar o PWA.
+
+O SQLite precisa sobreviver a reinícios e novos deploys. Configure a variável `DATA_DIR` como `/var/data` e anexe um disco persistente com ponto de montagem `/var/data`; sem o disco, o arquivo do banco pode desaparecer. Discos persistentes exigem um plano pago no Render. O servidor usa automaticamente a variável `PORT` fornecida pelo serviço.
+
+Para criar convites, abra o shell do próprio serviço hospedado (não o terminal do seu computador) e execute:
+
+```bash
+DATA_DIR=/var/data python system-online_beta1.0/admin.py convite
+```
+
+Compartilhe o código gerado apenas com os testadores. Pagamento e venda de convites não estão implementados; este fluxo é manual. Para o primeiro deploy, use um banco novo no disco persistente, não publique nem copie `system.db` do seu computador. O banco contém dados de contas e sessões e deve permanecer fora do Git. O `.gitignore` impede novos arquivos de banco e cache Python de serem adicionados, mas não apaga arquivos que já estão no histórico do Git.
+
+Esta configuração é para beta com poucos testadores, não uma garantia de segurança para lançamento comercial: antes de abrir o cadastro ao público, ainda é necessário revisar proteção contra tentativas de login, gestão de sessão, backups e operação do serviço.
 
 ## Ideias para o futuro
 
