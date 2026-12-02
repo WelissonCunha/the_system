@@ -478,4 +478,32 @@ async function iniciarApp() {
   }
 }
 
+// ─── PWA: instalar na tela inicial ───────────────────────────
+// Service worker e instalação só funcionam em HTTPS ou em localhost.
+
+let pedidoInstalar = null;
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("/sw.js").catch(() => { /* sem service worker, o app segue normal */ });
+}
+
+window.addEventListener("beforeinstallprompt", (evento) => {
+  evento.preventDefault();
+  pedidoInstalar = evento;
+  document.getElementById("btnInstalar").hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  pedidoInstalar = null;
+  document.getElementById("btnInstalar").hidden = true;
+});
+
+async function instalarApp() {
+  if (!pedidoInstalar) return;
+  pedidoInstalar.prompt();
+  await pedidoInstalar.userChoice;
+  pedidoInstalar = null;
+  document.getElementById("btnInstalar").hidden = true;
+}
+
 iniciarApp();

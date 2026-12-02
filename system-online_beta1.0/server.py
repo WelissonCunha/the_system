@@ -12,7 +12,11 @@ BANCO = os.path.join(PASTA, "system.db")
 
 # Só estes arquivos são públicos (banco, server.py e regras.py nunca são servidos)
 ARQUIVOS = {"/": "index.html", "/index.html": "index.html",
-            "/script.js": "script.js", "/style.css": "style.css"}
+            "/script.js": "script.js", "/style.css": "style.css",
+            "/manifest.webmanifest": "manifest.webmanifest", "/sw.js": "sw.js",
+            "/icons/icon-192.png": "icons/icon-192.png", "/icons/icon-512.png": "icons/icon-512.png",
+            "/icons/maskable-512.png": "icons/maskable-512.png",
+            "/icons/apple-touch-icon.png": "icons/apple-touch-icon.png"}
 
 FALHAS = {}  # chave -> (tentativas, bloqueado_até)
 
@@ -61,6 +65,9 @@ def salvar_estado(c, usuario_id, e):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
+                      ".webmanifest": "application/manifest+json", ".js": "text/javascript"}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=PASTA, **kwargs)
 
