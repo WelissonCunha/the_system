@@ -55,6 +55,7 @@
       <p class="nome-jogador" id="nomeJogador" title="Clique para mudar o nome">—</p>
       <span class="rank" id="rank">E</span>
     </div>
+    <p class="titulo-atual" id="tituloAtual"></p>
     <p class="nivel-texto">Nível <span class="nivel-numero" id="nivel">1</span>
       · Sequência <span class="streak" id="streak">0</span> 🔥</p>
 
@@ -96,6 +97,13 @@
       </div>
 
     </div>
+  </section>
+
+
+  <!-- CARD: MISSÃO SURPRESA (aparece só nos dias sorteados) -->
+  <section class="card surpresa" id="cardSurpresa" hidden>
+    <h2>⚠ Missão surpresa</h2>
+    <div id="surpresa"></div>
   </section>
 
 
@@ -141,10 +149,24 @@
   </section>
 
 
+  <!-- CARD: DUNGEON DA SEMANA -->
+  <section class="card">
+    <h2>🏰 Dungeon da semana</h2>
+    <div id="dungeon"></div>
+  </section>
+
+
   <!-- CARD: EVOLUÇÃO (gerado pelo script.js via renderizarEvolucao()) -->
   <section class="card">
     <h2>📈 Evolução</h2>
     <div id="evolucao"></div>
+  </section>
+
+
+  <!-- CARD: TÍTULOS -->
+  <section class="card">
+    <h2>🎖 Títulos</h2>
+    <div id="titulos"></div>
   </section>
 
 

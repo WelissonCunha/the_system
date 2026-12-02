@@ -53,7 +53,8 @@ def falhou(chave):
 def carregar_estado(u):
     """Estado do jogador já com a virada do dia aplicada."""
     e = regras.normalizar(json.loads(u["estado"]) if u["estado"] else {}, u["nome"])
-    return e, regras.virada(e)
+    aviso = regras.virada(e)
+    return e, aviso, regras.avaliar_titulos(e)
 
 def salvar_estado(c, usuario_id, e):
     c.execute("UPDATE usuarios SET estado = ? WHERE id = ?", (json.dumps(e), usuario_id))
@@ -112,9 +113,10 @@ class Handler(SimpleHTTPRequestHandler):
                 u = self.usuario_logado(c)
                 if not u:
                     return self.enviar(401, {"erro": "Sessão expirada."})
-                e, aviso = carregar_estado(u)
+                e, aviso, novos = carregar_estado(u)
                 salvar_estado(c, u["id"], e)
-            return self.enviar(200, {"nome": u["nome"], "estado": e, "aviso": aviso})
+            return self.enviar(200, {"nome": u["nome"], "estado": e, "aviso": aviso,
+                                     "catalogo": regras.CATALOGO, "titulosNovos": novos})
         if caminho in ARQUIVOS:
             self.path = "/" + ARQUIVOS[caminho]
             return super().do_GET()
@@ -139,13 +141,14 @@ class Handler(SimpleHTTPRequestHandler):
                 u = self.usuario_logado(c)
                 if not u:
                     return self.enviar(401, {"erro": "Sessão expirada."})
-                e, aviso = carregar_estado(u)
+                e, aviso, novos = carregar_estado(u)
                 try:
                     evento = regras.ACOES[caminho](e, corpo)
                 except ErroRegra as erro:
                     return self.enviar(400, {"erro": str(erro)})
+                novos += regras.avaliar_titulos(e)
                 salvar_estado(c, u["id"], e)
-            return self.enviar(200, {"estado": e, "aviso": aviso, "evento": evento})
+            return self.enviar(200, {"estado": e, "aviso": aviso, "evento": evento, "titulosNovos": novos})
 
         if caminho not in ("/api/registrar", "/api/entrar"):
             return self.enviar(404, {"erro": "Não encontrado."})
@@ -179,7 +182,8 @@ class Handler(SimpleHTTPRequestHandler):
                     c.rollback()      # devolve o uso do convite
                     return self.enviar(409, {"erro": "Esse nome de jogador já existe."})
                 token = self.nova_sessao(c, cur.lastrowid)
-                return self.enviar(200, {"token": token, "nome": nome, "estado": e, "aviso": None})
+                return self.enviar(200, {"token": token, "nome": nome, "estado": e, "aviso": None,
+                                         "catalogo": regras.CATALOGO, "titulosNovos": []})
 
             chave = (ip, nome.lower())
             if bloqueado(chave):
@@ -189,10 +193,11 @@ class Handler(SimpleHTTPRequestHandler):
                 falhou(chave)
                 return self.enviar(401, {"erro": "Nome ou senha incorretos."})
             FALHAS.pop(chave, None)
-            e, aviso = carregar_estado(u)
+            e, aviso, novos = carregar_estado(u)
             salvar_estado(c, u["id"], e)
             token = self.nova_sessao(c, u["id"])
-            self.enviar(200, {"token": token, "nome": u["nome"], "estado": e, "aviso": aviso})
+            self.enviar(200, {"token": token, "nome": u["nome"], "estado": e, "aviso": aviso,
+                              "catalogo": regras.CATALOGO, "titulosNovos": novos})
 
 
 if __name__ == "__main__":

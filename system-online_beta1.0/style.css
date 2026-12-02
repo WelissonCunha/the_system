@@ -622,3 +622,40 @@ label.aviso-local[hidden] { display: none; }
 .dia.parcial { background: rgba(0, 234, 255, 0.45); border-color: var(--cor-primaria); }
 .dia.falhou  { background: rgba(239, 68, 68, 0.35); border-color: #ef4444; }
 .dia.hoje    { outline: 2px solid var(--cor-levelup); outline-offset: 1px; }
+
+
+/* ─── SURPRESA, DUNGEON E TÍTULOS (v6) ──────────────────────*/
+
+.titulo-atual { font-size: 0.8rem; color: var(--cor-levelup); margin-bottom: 4px; }
+
+.card.surpresa {
+  border-color: #ef4444;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.35);
+  animation: alerta 2.4s ease-in-out infinite;
+}
+.card.surpresa h2 { color: #ef4444; }
+@keyframes alerta { 50% { box-shadow: 0 0 30px rgba(239, 68, 68, 0.65); } }
+
+.dungeon-nome { font-weight: 700; color: var(--cor-primaria); }
+.rank-dungeon { margin-left: 6px; padding: 1px 6px; font-size: 0.7rem; color: var(--cor-levelup); border: 1px solid var(--cor-levelup); border-radius: 4px; }
+.dungeon-desc { font-size: 0.85rem; color: var(--cor-texto-dim); margin: 4px 0 12px; }
+.dungeon-rec  { font-size: 0.75rem; color: var(--cor-texto-dim); margin-top: 8px; }
+
+.titulo-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--cor-borda); }
+.titulo-item:last-child { border-bottom: none; }
+.titulo-item.bloqueado { opacity: 0.5; }
+.titulo-nome { font-size: 0.9rem; font-weight: 600; }
+
+.titulo-item button {
+  flex-shrink: 0;
+  background: transparent;
+  color: var(--cor-primaria);
+  border: 1px solid var(--cor-primaria);
+  padding: 6px 12px;
+  border-radius: var(--raio-btn);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.titulo-item button:disabled { color: var(--cor-levelup); border-color: var(--cor-levelup); cursor: default; }
+
+@media (prefers-reduced-motion: reduce) { .card.surpresa { animation: none; } }

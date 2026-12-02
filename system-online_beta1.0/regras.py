@@ -14,6 +14,9 @@ CONFIG = {
     "xp_max_missao": 50,
     "max_missoes": 40,
     "max_fixas": 3,
+    "chance_surpresa": 0.4,         # chance de missão surpresa a cada dia
+    "bonus_surpresa_atributo": 2,
+    "bonus_dungeon_atributo": 3,
 }
 ATRIBUTOS = ("forca", "intel", "agi")
 
@@ -45,6 +48,108 @@ MISSOES_PADRAO = [dict(id=i, icone=ic, texto=t, xp=x, atributo=a, fixa=bool(f))
                   for i, ic, t, x, a, *f in _POOL]
 
 
+# ── extras: missão surpresa, títulos e dungeon semanal ──
+
+_SURPRESAS = [  # (ícone, texto, xp, atributo)
+    ("⚔️", "Quest de Emergência: 50 flexões", 60, "forca"),
+    ("🛡️", "Resistência: 3 minutos de prancha", 55, "forca"),
+    ("🔥", "Desafio do Monarca: 100 agachamentos", 70, "forca"),
+    ("🌋", "Corrida de Sobrevivência: 5 km", 70, "agi"),
+    ("⚡", "Treino Relâmpago: 10 min de HIIT", 60, "agi"),
+    ("🧠", "Prova Surpresa: 2 horas de estudo focado", 70, "intel"),
+    ("📜", "Enigma do Sistema: 5 problemas de lógica", 60, "intel"),
+    ("🌙", "Meditação Profunda: 30 minutos", 50, None),
+]
+
+_DUNGEONS = [  # (id, nome, descrição, tipo, meta, xp, atributo)
+    ("disciplina", "Calabouço da Disciplina", "Complete todas as missões em 5 dias desta semana.", "dias", 5, 150, None),
+    ("ferro", "Torre dos Titãs", "Cumpra 5 missões de Força nesta semana.", "forca", 5, 120, "forca"),
+    ("saber", "Biblioteca Proibida", "Cumpra 9 missões de Inteligência nesta semana.", "intel", 9, 120, "intel"),
+    ("vento", "Corredor do Vento", "Cumpra 5 missões de Agilidade nesta semana.", "agi", 5, 120, "agi"),
+]
+
+def _rank(n, r):
+    return (f"rank_{r.lower()}", f"Caçador de Rank {r}", f"Alcance o nível {n}.", lambda e: e["nivel"] >= n)
+
+_TITULOS = [  # (id, nome, como conseguir, condição)
+    ("novato", "Recém-Despertado", "Entrou no Sistema.", lambda e: True),
+    ("disciplinado", "Disciplinado", "Complete todas as missões de um dia.", lambda e: e["melhorStreak"] >= 1),
+    ("persistente", "Persistente", "Chegue a 3 dias seguidos.", lambda e: e["melhorStreak"] >= 3),
+    ("imparavel", "Imparável", "Chegue a 7 dias seguidos.", lambda e: e["melhorStreak"] >= 7),
+    ("monarca", "Monarca da Disciplina", "Chegue a 30 dias seguidos.", lambda e: e["melhorStreak"] >= 30),
+    *[_rank(n, r) for n, r in ((5, "D"), (10, "C"), (20, "B"), (35, "A"), (50, "S"))],
+    ("punho", "Punho de Ferro", "Chegue a 30 de Força.", lambda e: e["forca"] >= 30),
+    ("mente", "Mente Brilhante", "Chegue a 30 de Inteligência.", lambda e: e["intel"] >= 30),
+    ("sombra", "Sombra Veloz", "Chegue a 30 de Agilidade.", lambda e: e["agi"] >= 30),
+    ("sobrevivente", "Sobrevivente", "Conclua 3 missões surpresa.", lambda e: e["stats"]["surpresas"] >= 3),
+    ("dungeon1", "Conquistador de Dungeons", "Conquiste sua primeira dungeon.", lambda e: e["stats"]["dungeons"] >= 1),
+    ("dungeon5", "Rei das Masmorras", "Conquiste 5 dungeons.", lambda e: e["stats"]["dungeons"] >= 5),
+]
+CATALOGO = [{"id": i, "nome": n, "desc": d} for i, n, d, _ in _TITULOS]
+
+
+def sortear_surpresa():
+    if random.random() >= CONFIG["chance_surpresa"]:
+        return None
+    ic, texto, xp, attr = random.choice(_SURPRESAS)
+    return {"id": uuid.uuid4().hex[:8], "icone": ic, "texto": texto, "xp": xp, "atributo": attr, "feita": False}
+
+def segunda_iso():
+    h = date.today()
+    return (h - timedelta(days=h.weekday())).isoformat()
+
+def nova_dungeon(anterior=None):
+    opcoes = [d for d in _DUNGEONS if d[0] != anterior]
+    i, nome, desc, tipo, meta, xp, attr = random.choice(opcoes)
+    return {"semana": segunda_iso(), "id": i, "nome": nome, "desc": desc, "tipo": tipo,
+            "meta": meta, "progresso": 0, "xp": xp, "atributo": attr, "concluida": False}
+
+def atualizar_semana(e):
+    d = e.get("dungeon")
+    if not d or d["semana"] != segunda_iso():
+        e["dungeon"] = nova_dungeon(d["id"] if d else None)
+
+def _dungeon_progresso(e, atributo, dia_completo):
+    d = e["dungeon"]
+    if d["concluida"]:
+        return None
+    if d["tipo"] == "dias":
+        d["progresso"] += 1 if dia_completo else 0
+    elif d["tipo"] == atributo:
+        d["progresso"] += 1
+    if d["progresso"] < d["meta"]:
+        return None
+    d["concluida"] = True
+    e["xp"] += d["xp"]
+    for a in ([d["atributo"]] if d["atributo"] else ATRIBUTOS):
+        e[a] += CONFIG["bonus_dungeon_atributo"] if d["atributo"] else 1
+    e["stats"]["dungeons"] += 1
+    return {"nome": d["nome"], "xp": d["xp"]}
+
+def avaliar_titulos(e):
+    """Desbloqueia os títulos que o jogador já merece e devolve os ids novos."""
+    novos = [i for i, _, _, ok in _TITULOS if i not in e["titulos"] and ok(e)]
+    e["titulos"] += novos
+    return novos
+
+def completar_surpresa(e):
+    s = e.get("surpresa")
+    if not s or s["feita"]:
+        raise ErroRegra("Não há missão surpresa disponível.")
+    s["feita"] = True
+    e["xp"] += s["xp"]
+    if s["atributo"] in ATRIBUTOS:
+        e[s["atributo"]] += CONFIG["bonus_surpresa_atributo"]
+    e["stats"]["surpresas"] += 1
+    return {"tipo": "surpresa", "xp": s["xp"], "subiu": _levelup(e), "icone": s["icone"], "texto": s["texto"]}
+
+def equipar_titulo(e, tid):
+    if tid not in e["titulos"]:
+        raise ErroRegra("Você ainda não desbloqueou esse título.")
+    e["titulo"] = tid
+    return None
+
+
 class ErroRegra(Exception):
     """Mensagem segura para mostrar ao jogador."""
 
@@ -68,9 +173,13 @@ def sortear_hoje(e):
 def estado_inicial(nome):
     a = CONFIG["atributo_inicial"]
     e = {"nome": nome, "nivel": 1, "xp": 0, "forca": a, "intel": a, "agi": a,
-         "streak": 0, "melhorStreak": 0, "historico": [], "versaoBanco": 2, "hoje": [], "dia": hoje_iso(), "concluidas": {},
+         "streak": 0, "melhorStreak": 0, "historico": [], "versaoBanco": 2,
+         "surpresa": None, "dungeon": None, "titulos": ["novato"], "titulo": "novato",
+         "stats": {"surpresas": 0, "dungeons": 0}, "hoje": [], "dia": hoje_iso(), "concluidas": {},
          "missoes": copy.deepcopy(MISSOES_PADRAO)}
     e["hoje"] = sortear_hoje(e)
+    e["surpresa"] = sortear_surpresa()
+    e["dungeon"] = nova_dungeon()
     return e
 
 def normalizar(e, nome):
@@ -78,6 +187,7 @@ def normalizar(e, nome):
     if not e["hoje"]:
         e["hoje"] = sortear_hoje(e)
     e["melhorStreak"] = max(e["melhorStreak"], e["streak"])
+    atualizar_semana(e)
     return e
 
 def _levelup(e):
@@ -114,6 +224,7 @@ def virada(e):
         aviso = f"⚠ PENALIDADE: {falta} missão(ões) não cumprida(s). −{perda} XP e sequência perdida."
     e["concluidas"], e["dia"] = {}, hoje
     e["hoje"] = sortear_hoje(e)
+    e["surpresa"] = sortear_surpresa()
     return aviso
 
 
@@ -136,9 +247,10 @@ def completar(e, mid):
         e["melhorStreak"] = max(e["melhorStreak"], e["streak"])
         bonus = min(e["streak"], CONFIG["bonus_streak_max"]) * CONFIG["bonus_streak_por_dia"]
         e["xp"] += bonus
+    dungeon = _dungeon_progresso(e, m.get("atributo"), tudo)
     subiu = _levelup(e)
-    return {"tipo": "levelup" if subiu else "streak" if tudo else "xp",
-            "xp": m["xp"], "bonus": bonus, "icone": m["icone"], "texto": m["texto"]}
+    return {"tipo": "dungeon" if dungeon else "levelup" if subiu else "streak" if tudo else "xp",
+            "xp": m["xp"], "bonus": bonus, "icone": m["icone"], "texto": m["texto"], "dungeon": dungeon}
 
 def salvar_missao(e, d):
     texto = str(d.get("texto") or "").strip()[:60]
@@ -216,3 +328,6 @@ ACOES = {
     "/api/nome":           lambda e, d: mudar_nome(e, d.get("nome")),
     "/api/resetar":        lambda e, d: resetar(e),
 }
+
+ACOES["/api/surpresa"] = lambda e, d: completar_surpresa(e)
+ACOES["/api/titulo"]   = lambda e, d: equipar_titulo(e, d.get("id"))

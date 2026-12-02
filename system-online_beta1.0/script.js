@@ -52,6 +52,7 @@ async function acao(caminho, corpo = {}) {
     jogador = r.estado;
     renderizar();
     if (r.aviso) mostrarMensagem(r.aviso, "penalidade", 6000);
+    avisarTitulos(r);
     return r;
   } catch (e) {
     if (e.status === 401) return location.reload();
@@ -67,7 +68,9 @@ async function completarMissao(id) {
   const r = await acao("/api/completar", { id });
   if (!r) return;
   const ev = r.evento;
-  if (ev.tipo === "levelup") {
+  if (ev.tipo === "dungeon") {
+    mostrarMensagem(`🏰 DUNGEON CONQUISTADA: ${ev.dungeon.nome}! +${ev.dungeon.xp} XP`, "levelup", 4500);
+  } else if (ev.tipo === "levelup") {
     mostrarMensagem(`🔥 LEVEL UP! Nível ${jogador.nivel} — Rank ${rankDoNivel(jogador.nivel)}`, "levelup");
   } else if (ev.tipo === "streak") {
     mostrarMensagem(`🏆 Todas as missões! Sequência ${jogador.streak} · +${ev.bonus} XP de bônus`, "levelup");
@@ -106,6 +109,7 @@ function renderizar() {
 
   renderizarMissoes();
   renderizarEvolucao();
+  renderizarExtras();
 }
 
 const DICA_EDICAO = '<p class="dica">Este é o seu banco de missões. Todo dia o sistema sorteia daqui; as marcadas com "todo dia" sempre aparecem.</p>';
@@ -302,6 +306,78 @@ function renderizarEvolucao() {
 }
 
 
+// ─── SURPRESA, DUNGEON E TÍTULOS ────────────────────────────
+
+let catalogo = [];   // lista de títulos (id, nome, desc), enviada pelo servidor
+
+function renderizarExtras() {
+  // título equipado
+  const equipado = catalogo.find((t) => t.id === jogador.titulo);
+  document.getElementById("tituloAtual").textContent = equipado ? `« ${equipado.nome} »` : "";
+
+  // missão surpresa
+  const s = jogador.surpresa;
+  document.getElementById("cardSurpresa").hidden = !s;
+  if (s) {
+    document.getElementById("surpresa").innerHTML = `
+      <div class="missao ${s.feita ? "concluida" : ""}">
+        <div class="missao-info">
+          <span class="missao-icone">${esc(s.icone)}</span>
+          <div>
+            <p class="missao-texto">${esc(s.texto)}</p>
+            <p class="missao-xp">+${s.xp} XP${s.atributo ? " · bônus em " + nomeAtributo(s.atributo) : ""} · some à meia-noite, sem penalidade</p>
+          </div>
+        </div>
+        <button onclick="completarSurpresa()" ${s.feita ? "disabled" : ""}>${s.feita ? "✓ Feito" : "Aceitar"}</button>
+      </div>`;
+  }
+
+  // dungeon da semana
+  const d     = jogador.dungeon;
+  const resta = 6 - ((paraData(jogador.dia).getDay() + 6) % 7);   // dias até domingo
+  const pct   = d.concluida ? 100 : Math.min(100, d.progresso / d.meta * 100);
+  const fim   = d.concluida ? "nova dungeon na segunda" : resta === 0 ? "fecha hoje" : `fecha em ${resta} dia(s)`;
+  document.getElementById("dungeon").innerHTML = `
+    <p class="dungeon-nome">${esc(d.nome)} <span class="rank-dungeon">Rank ${rankDoNivel(jogador.nivel)}</span></p>
+    <p class="dungeon-desc">${esc(d.desc)}</p>
+    <div class="xp-wrap">
+      <div class="xp-label"><span>${d.concluida ? "✓ Dungeon conquistada" : "Progresso"}</span><span>${d.progresso} / ${d.meta}</span></div>
+      <div class="xp-trilha"><div class="xp-preenchimento" style="width: ${pct}%"></div></div>
+    </div>
+    <p class="dungeon-rec">Recompensa: +${d.xp} XP e bônus ${d.atributo ? "em " + nomeAtributo(d.atributo) : "em todos os atributos"} · ${fim}</p>`;
+
+  // títulos
+  document.getElementById("titulos").innerHTML =
+    `<p class="evo-sub">${jogador.titulos.length} de ${catalogo.length} desbloqueados</p>` +
+    catalogo.map((t) => {
+      const tem = jogador.titulos.includes(t.id), atual = jogador.titulo === t.id;
+      return `
+        <div class="titulo-item ${tem ? "" : "bloqueado"}">
+          <div>
+            <p class="titulo-nome">${tem ? "" : "🔒 "}${esc(t.nome)}</p>
+            <p class="missao-xp">${esc(t.desc)}</p>
+          </div>
+          ${tem ? `<button onclick="equiparTitulo('${t.id}')" ${atual ? "disabled" : ""}>${atual ? "Equipado" : "Equipar"}</button>` : ""}
+        </div>`;
+    }).join("");
+}
+
+async function completarSurpresa() {
+  const r = await acao("/api/surpresa");
+  if (!r) return;
+  const ev = r.evento;
+  mostrarMensagem(ev.subiu ? `🔥 LEVEL UP! Nível ${jogador.nivel} — Rank ${rankDoNivel(jogador.nivel)}`
+                           : `⚠ ${ev.icone} Missão surpresa cumprida! +${ev.xp} XP`, "levelup");
+}
+
+const equiparTitulo = (id) => acao("/api/titulo", { id });
+
+function avisarTitulos(r) {
+  const nomes = (r.titulosNovos || []).map((id) => (catalogo.find((t) => t.id === id) || {}).nome).filter(Boolean);
+  if (nomes.length) setTimeout(() => mostrarMensagem(`🎖 Novo título: ${nomes.join(", ")}`, "levelup", 4000), 3200);
+}
+
+
 // ─── MENSAGEM DE FEEDBACK ────────────────────────────────────
 
 let timerMensagem = null;
@@ -362,9 +438,11 @@ async function enviarLogin(evento) {
 
 function iniciar(r) {
   jogador = r.estado;
+  if (r.catalogo) catalogo = r.catalogo;
   document.body.classList.add("logado");
   renderizar();
   if (r.aviso) mostrarMensagem(r.aviso, "penalidade", 6000);
+  avisarTitulos(r);
 }
 
 async function sair() {
